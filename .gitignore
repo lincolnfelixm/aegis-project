@@ -50,3 +50,4 @@ Thumbs.db
 # MinIO data
 minio_data/
 .claude/
+.github/
