@@ -1,0 +1,60 @@
+[
+  {
+    "id": "ALERT-001",
+    "title": "Suspicious PowerShell Execution",
+    "source": "microsoft_sentinel",
+    "severity": "high",
+    "timestamp": "2025-01-15T14:23:45Z",
+    "raw_data": {
+      "EventID": 4688,
+      "CommandLine": "powershell.exe -enc SQBuAHYAbwBrAGUALQBXAGUAYgBSAGUAcQB1AGUAcwB0A...",
+      "ParentProcess": "cmd.exe",
+      "User": "CORP\\jdoe",
+      "Hostname": "WS-FIN-042",
+      "SourceIP": "10.10.5.42",
+      "DestinationIP": "185.220.101.34",
+      "DestinationPort": 443,
+      "ProcessId": 7832,
+      "ParentProcessId": 4120
+    },
+    "tags": ["execution", "defense_evasion"]
+  },
+  {
+    "id": "ALERT-002",
+    "title": "Brute Force Authentication Attempts",
+    "source": "crowdstrike",
+    "severity": "medium",
+    "timestamp": "2025-01-15T16:45:12Z",
+    "raw_data": {
+      "EventType": "AuthenticationFailure",
+      "FailedAttempts": 47,
+      "TimeWindow": "5m",
+      "TargetUser": "admin@company.com",
+      "SourceIPs": ["91.132.56.78", "91.132.56.79", "91.132.56.80"],
+      "TargetService": "Azure AD",
+      "GeoLocation": "Russia, Moscow",
+      "UserAgent": "Mozilla/5.0 (compatible; MSIE 10.0; Windows NT 6.1)"
+    },
+    "tags": ["credential_access", "brute_force"]
+  },
+  {
+    "id": "ALERT-003",
+    "title": "Data Exfiltration via DNS Tunneling",
+    "source": "palo_alto",
+    "severity": "critical",
+    "timestamp": "2025-01-15T22:10:33Z",
+    "raw_data": {
+      "AlertType": "DNS Tunneling Detected",
+      "SourceHost": "SRV-DB-01",
+      "SourceIP": "10.20.1.15",
+      "DNSQueries": 2847,
+      "TimeWindow": "1h",
+      "AverageLabelLength": 52,
+      "SuspiciousDomain": "data.exfil-c2.evil.com",
+      "BytesTransferred": 15728640,
+      "Protocol": "DNS/TXT",
+      "EntropyScore": 4.8
+    },
+    "tags": ["exfiltration", "command_and_control"]
+  }
+]
