@@ -41,8 +41,17 @@ class Settings(BaseSettings):
     anthropic_model: str = "claude-sonnet-4-20250514"
     anthropic_max_tokens: int = 4096
 
+    # AI — OpenAI
+    openai_api_key: str = ""
+    openai_model: str = "gpt-4o"
+
+    # AI — Gemini
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.1-flash-lite-preview"
+
     # AI Router
     ai_routing_strategy: str = "local_first"  # local_first | cloud_only | local_only
+    ai_cloud_provider: str = "anthropic"      # anthropic | openai | gemini
 
     # OSINT API Keys
     abusech_auth_key: str = ""

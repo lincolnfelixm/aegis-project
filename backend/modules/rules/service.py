@@ -173,3 +173,10 @@ class RuleService:
 
     async def get_rule(self, rule_id) -> Optional[DetectionRule]:
         return await self.db.get(DetectionRule, rule_id)
+
+    async def delete_rule(self, rule_id) -> None:
+        rule = await self.db.get(DetectionRule, rule_id)
+        if rule is None:
+            raise ValueError(f"Rule {rule_id} not found")
+        await self.db.delete(rule)
+        await self.db.flush()

@@ -15,10 +15,18 @@ interface Metrics {
   feedback: { agree: number; disagree: number };
 }
 
+interface CloudProviderStatus {
+  configured: boolean;
+  model: string;
+}
+
 interface AIStatus {
   routing_strategy: string;
+  active_cloud_provider: string;
   ollama: { available: boolean; model: string; base_url: string };
-  anthropic: { configured: boolean; model: string };
+  anthropic: CloudProviderStatus;
+  openai: CloudProviderStatus;
+  gemini: CloudProviderStatus;
 }
 
 const MODULES = [
@@ -127,7 +135,7 @@ export default function DashboardPage() {
           <p className="text-muted-foreground mt-1">SOC AI Toolkit — your security copilot</p>
         </div>
         <span className="text-xs text-muted-foreground px-3 py-1 rounded-full bg-secondary">
-          v0.1.0
+          v0.2.0
         </span>
       </div>
 
@@ -192,15 +200,32 @@ export default function DashboardPage() {
               available={aiStatus?.ollama.available ?? false}
               loading={loading}
             />
-            <ProviderStatus
-              name="Anthropic (Cloud)"
-              subtitle={aiStatus ? `${aiStatus.anthropic.model} — ${aiStatus.anthropic.configured ? "configured" : "no API key"}` : "checking..."}
-              available={aiStatus?.anthropic.configured ?? false}
-              loading={loading}
-            />
+            {(() => {
+              if (!aiStatus) {
+                return (
+                  <ProviderStatus
+                    name="Cloud"
+                    subtitle="checking..."
+                    available={false}
+                    loading={loading}
+                  />
+                );
+              }
+              const cloudNames: Record<string, string> = { anthropic: "Anthropic Claude", openai: "OpenAI ChatGPT", gemini: "Google Gemini" };
+              const active = aiStatus.active_cloud_provider || "anthropic";
+              const cloud = aiStatus[active as keyof AIStatus] as CloudProviderStatus | undefined;
+              return (
+                <ProviderStatus
+                  name={`${cloudNames[active] ?? active} (Cloud)`}
+                  subtitle={cloud ? `${cloud.model} — ${cloud.configured ? "configured" : "no API key"}` : "unknown"}
+                  available={cloud?.configured ?? false}
+                  loading={loading}
+                />
+              );
+            })()}
           </div>
           <div className="rounded-md bg-accent/30 p-3 text-xs text-muted-foreground leading-relaxed">
-            <strong className="text-foreground">Routing logic:</strong> Simple tasks (classify, extract, map) run on Ollama locally. Complex tasks (triage, generate, report) route to Anthropic Claude. If either provider is unavailable, the router automatically falls back.
+            <strong className="text-foreground">Routing logic:</strong> Simple tasks (classify, extract, map) run on Ollama locally. Complex tasks (triage, generate, report) route to the selected cloud provider. If either provider is unavailable, the router automatically falls back.
           </div>
         </div>
 
@@ -212,7 +237,7 @@ export default function DashboardPage() {
               { label: "Backend", value: "FastAPI + Python 3.12" },
               { label: "Frontend", value: "React 18 + TypeScript" },
               { label: "AI (Local)", value: "Ollama (llama3.1 8B)" },
-              { label: "AI (Cloud)", value: "Anthropic Claude" },
+              { label: "AI (Cloud)", value: aiStatus ? { anthropic: "Anthropic Claude", openai: "OpenAI ChatGPT", gemini: "Google Gemini" }[aiStatus.active_cloud_provider] ?? "Anthropic Claude" : "Anthropic Claude" },
               { label: "Database", value: "PostgreSQL 16" },
               { label: "Cache", value: "Redis 7" },
               { label: "Storage", value: "MinIO (S3)" },

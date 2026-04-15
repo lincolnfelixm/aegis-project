@@ -8,6 +8,7 @@ import {
   Save,
   Eye,
   EyeOff,
+  Cpu,
 } from "lucide-react";
 import { settingsApi } from "@/lib/api";
 
@@ -20,6 +21,12 @@ interface ApiKeyStatus {
   masked_key: string | null;
 }
 
+interface CloudProviderOption {
+  id: string;
+  name: string;
+  description: string;
+}
+
 export default function SettingsPage() {
   const [keys, setKeys] = useState<ApiKeyStatus[]>([]);
   const [edits, setEdits] = useState<Record<string, string>>({});
@@ -29,8 +36,13 @@ export default function SettingsPage() {
   const [success, setSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [cloudProvider, setCloudProvider] = useState("anthropic");
+  const [cloudOptions, setCloudOptions] = useState<CloudProviderOption[]>([]);
+  const [switchingProvider, setSwitchingProvider] = useState(false);
+
   useEffect(() => {
     loadKeys();
+    loadCloudProvider();
   }, []);
 
   const loadKeys = async () => {
@@ -43,6 +55,31 @@ export default function SettingsPage() {
       setError(e instanceof Error ? e.message : "Failed to load API keys");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadCloudProvider = async () => {
+    try {
+      const data = await settingsApi.getCloudProvider();
+      setCloudProvider(data.active);
+      setCloudOptions(data.options);
+    } catch {
+      // non-critical — defaults will show
+    }
+  };
+
+  const handleProviderSwitch = async (provider: string) => {
+    setSwitchingProvider(true);
+    setSuccess(null);
+    setError(null);
+    try {
+      await settingsApi.setCloudProvider(provider);
+      setCloudProvider(provider);
+      setSuccess(`Switched cloud provider to ${cloudOptions.find((o) => o.id === provider)?.name ?? provider}`);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Failed to switch provider");
+    } finally {
+      setSwitchingProvider(false);
     }
   };
 
@@ -107,6 +144,48 @@ export default function SettingsPage() {
       {error && (
         <div className="rounded-md border border-destructive/30 bg-destructive/5 p-4 text-sm text-destructive">
           {error}
+        </div>
+      )}
+
+      {/* Cloud AI Provider selector */}
+      {cloudOptions.length > 0 && (
+        <div className="rounded-lg border border-border bg-card">
+          <div className="px-6 py-4 border-b border-border">
+            <h2 className="text-sm font-semibold flex items-center gap-2">
+              <Cpu className="h-4 w-4" />
+              Cloud AI Provider
+            </h2>
+            <p className="text-xs text-muted-foreground mt-1">
+              Select which cloud AI model to use for complex tasks like triage, rule generation, and reports.
+            </p>
+          </div>
+          <div className="px-6 py-4 grid grid-cols-1 md:grid-cols-3 gap-3">
+            {cloudOptions.map((opt) => {
+              const isActive = opt.id === cloudProvider;
+              return (
+                <button
+                  key={opt.id}
+                  onClick={() => !isActive && handleProviderSwitch(opt.id)}
+                  disabled={switchingProvider}
+                  className={`relative rounded-md border p-4 text-left transition-all ${
+                    isActive
+                      ? "border-primary bg-primary/5 ring-1 ring-primary"
+                      : "border-border hover:border-primary/40 hover:bg-accent/50"
+                  } ${switchingProvider ? "opacity-60" : ""}`}
+                >
+                  <div className="flex items-center justify-between mb-1">
+                    <span className="text-sm font-medium">{opt.name}</span>
+                    {isActive && (
+                      <span className="text-xs px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                        Active
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-muted-foreground">{opt.description}</p>
+                </button>
+              );
+            })}
+          </div>
         </div>
       )}
 

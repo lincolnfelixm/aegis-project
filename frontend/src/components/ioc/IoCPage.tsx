@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useLocation } from "react-router-dom";
 import { Search, Upload, Shield, AlertTriangle, CheckCircle, XCircle, Loader2, Info } from "lucide-react";
 import { iocApi } from "@/lib/api";
 import type { IoCResult, SourceResult } from "@/types";
@@ -88,10 +89,40 @@ function SourceCard({ source }: { source: SourceResult }) {
 }
 
 export default function IoCPage() {
+  const location = useLocation();
   const [query, setQuery] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<IoCResult | null>(null);
+  const [bulkResults, setBulkResults] = useState<IoCResult[]>([]);
   const [error, setError] = useState<string | null>(null);
+
+  // Handle IoCs passed from Log Parser
+  useEffect(() => {
+    const state = location.state as { iocs?: string[] } | null;
+    if (state?.iocs && state.iocs.length > 0) {
+      // Clear navigation state so refresh doesn't re-trigger
+      window.history.replaceState({}, "");
+      handleBulkEnrich(state.iocs);
+    }
+  }, [location.state]);
+
+  const handleBulkEnrich = async (iocs: string[]) => {
+    setLoading(true);
+    setError(null);
+    setResult(null);
+    setBulkResults([]);
+    setQuery(iocs.join(", "));
+
+    try {
+      const data = await iocApi.enrichBulk(iocs.map((v) => ({ value: v })));
+      const results = Array.isArray(data) ? data as IoCResult[] : [];
+      setBulkResults(results);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Bulk enrichment failed");
+    } finally {
+      setLoading(false);
+    }
+  };
 
   const handleSearch = async () => {
     if (!query.trim()) return;
@@ -190,8 +221,45 @@ export default function IoCPage() {
         </div>
       )}
 
+      {/* Bulk results */}
+      {bulkResults.length > 0 && (
+        <div className="space-y-6">
+          <p className="text-sm font-medium">{bulkResults.length} indicator{bulkResults.length > 1 ? "s" : ""} enriched</p>
+          {bulkResults.map((r) => (
+            <div key={r.indicator_value} className="space-y-4">
+              <div className="rounded-lg border border-border bg-card p-6">
+                <div className="flex items-center justify-between flex-wrap gap-4">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <Shield className="h-5 w-5 text-primary" />
+                      <span className="font-mono text-lg">{r.indicator_value}</span>
+                    </div>
+                    <div className="flex gap-3 mt-2">
+                      <span className="text-xs px-2 py-0.5 rounded-full bg-secondary text-secondary-foreground">
+                        {r.indicator_type.replace("_", " ").toUpperCase()}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {(r.sources || []).filter((s) => s.found).length} / {(r.sources || []).length} sources returned data
+                      </span>
+                    </div>
+                  </div>
+                  <ScoreGauge score={r.confidence_score} label="Confidence" />
+                </div>
+              </div>
+              {(r.sources || []).length > 0 && (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {r.sources.map((source) => (
+                    <SourceCard key={source.source} source={source} />
+                  ))}
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+
       {/* Empty state */}
-      {!result && !loading && !error && (
+      {!result && !loading && !error && bulkResults.length === 0 && (
         <div className="rounded-lg border border-border bg-card p-8">
           <div className="flex flex-col items-center justify-center h-48 text-muted-foreground">
             <Search className="h-10 w-10 mb-3 opacity-30" />

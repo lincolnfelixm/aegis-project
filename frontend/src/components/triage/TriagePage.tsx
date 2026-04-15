@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { AlertTriangle, Play, ThumbsUp, ThumbsDown, Loader2, ChevronDown, ChevronRight, Target } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { AlertTriangle, Play, ThumbsUp, ThumbsDown, Loader2, ChevronDown, ChevronRight, Target, Search } from "lucide-react";
 import { triageApi } from "@/lib/api";
 import type { TriageResult } from "@/types";
 
@@ -51,22 +52,35 @@ function CollapsibleSection({ title, children, defaultOpen = true }: { title: st
 }
 
 export default function TriagePage() {
+  const navigate = useNavigate();
   const [alertJson, setAlertJson] = useState(SAMPLE_ALERT);
   const [result, setResult] = useState<TriageResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [selectedIocs, setSelectedIocs] = useState<Set<string>>(new Set());
+
+  const toggleIoc = (ioc: string) => {
+    setSelectedIocs((prev) => {
+      const next = new Set(prev);
+      if (next.has(ioc)) next.delete(ioc);
+      else next.add(ioc);
+      return next;
+    });
+  };
 
   const handleTriage = async () => {
     setLoading(true);
     setError(null);
     setResult(null);
+    setSelectedIocs(new Set());
 
     try {
       const parsed = JSON.parse(alertJson);
+      const rawData = Array.isArray(parsed) ? (parsed.length === 1 ? parsed[0] : { events: parsed }) : parsed;
       const data = await triageApi.createAndTriage({
-        raw_data: parsed,
-        source: parsed.source || "manual",
-        title: parsed.title || "Manual Alert Submission",
+        raw_data: rawData,
+        source: rawData.source || rawData.pname || "manual",
+        title: rawData.title || rawData.processName || "Manual Alert Submission",
       }) as TriageResult;
       setResult(data);
     } catch (e) {
@@ -187,12 +201,25 @@ export default function TriagePage() {
 
               {r.iocs.length > 0 && (
                 <CollapsibleSection title={`Extracted IoCs (${r.iocs.length})`}>
+                  <p className="text-xs text-muted-foreground mb-2">Click to select, then send to IoC Enrichment</p>
                   <div className="flex flex-wrap gap-2">
-                    {r.iocs.map((ioc, i) => (
-                      <span key={i} className="px-2 py-1 rounded bg-secondary text-xs font-mono">
-                        {ioc}
-                      </span>
-                    ))}
+                    {r.iocs.map((ioc, i) => {
+                      const selected = selectedIocs.has(ioc);
+                      return (
+                        <button
+                          key={i}
+                          onClick={() => toggleIoc(ioc)}
+                          className={`px-2 py-1 rounded text-xs font-mono border transition-colors ${
+                            selected
+                              ? "bg-green-500/10 text-green-500 border-green-500/30"
+                              : "bg-secondary border-transparent hover:border-border"
+                          }`}
+                        >
+                          {selected && <span className="mr-1">&#10003;</span>}
+                          {ioc}
+                        </button>
+                      );
+                    })}
                   </div>
                 </CollapsibleSection>
               )}
@@ -253,6 +280,28 @@ export default function TriagePage() {
           )}
         </div>
       </div>
+
+      {/* Floating IoC selection bar */}
+      {selectedIocs.size > 0 && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-3 rounded-lg border border-border bg-card shadow-lg">
+          <span className="text-sm font-medium">
+            {selectedIocs.size} IoC{selectedIocs.size > 1 ? "s" : ""} selected
+          </span>
+          <button
+            onClick={() => setSelectedIocs(new Set())}
+            className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+          >
+            Clear
+          </button>
+          <button
+            onClick={() => navigate("/ioc", { state: { iocs: Array.from(selectedIocs) } })}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 text-sm font-medium transition-colors"
+          >
+            <Search className="h-3.5 w-3.5" />
+            Send to IoC Enrichment
+          </button>
+        </div>
+      )}
     </div>
   );
 }

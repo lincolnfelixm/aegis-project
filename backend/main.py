@@ -76,7 +76,7 @@ app = FastAPI(
         "detection rule generation, MITRE ATT&CK mapping, and report generation, "
         "powered by pluggable AI (local Ollama + cloud Anthropic)."
     ),
-    version="0.1.0",
+    version="0.2.0",
     lifespan=lifespan,
     docs_url="/docs",
     redoc_url="/redoc",
@@ -104,7 +104,7 @@ app.include_router(settings_router, prefix=API_PREFIX)
 async def root():
     return {
         "name": settings.app_name,
-        "version": "0.1.0",
+        "version": "0.2.0",
         "status": "operational",
         "docs": "/docs",
     }

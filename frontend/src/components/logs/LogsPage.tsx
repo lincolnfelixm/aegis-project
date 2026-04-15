@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { FileText, Sparkles, Loader2, ChevronDown, ChevronRight, AlertTriangle } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { FileText, Sparkles, Loader2, ChevronDown, ChevronRight, AlertTriangle, Copy, Check, Search } from "lucide-react";
 import { logsApi } from "@/lib/api";
 import type { LogParseResponse, NormalizedEvent } from "@/types";
 
@@ -24,8 +25,20 @@ const FORMAT_BADGES: Record<string, { label: string; color: string }> = {
   unknown: { label: "Unknown", color: "bg-gray-500" },
 };
 
-function EventRow({ event, index }: { event: NormalizedEvent; index: number }) {
+function EventRow({ event, index, selectedIocs, onToggleIoc }: {
+  event: NormalizedEvent;
+  index: number;
+  selectedIocs: Set<string>;
+  onToggleIoc: (ioc: string) => void;
+}) {
   const [expanded, setExpanded] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  const handleCopy = () => {
+    navigator.clipboard.writeText(JSON.stringify(event.raw_fields, null, 2));
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
 
   return (
     <div className="border-b border-border last:border-b-0">
@@ -79,20 +92,41 @@ function EventRow({ event, index }: { event: NormalizedEvent; index: number }) {
           {/* IoCs */}
           {event.extracted_iocs.length > 0 && (
             <div>
-              <p className="text-xs font-medium mb-1">Extracted IoCs</p>
+              <p className="text-xs font-medium mb-1">Extracted IoCs <span className="text-muted-foreground font-normal">(click to select)</span></p>
               <div className="flex flex-wrap gap-1.5">
-                {event.extracted_iocs.map((ioc) => (
-                  <span key={ioc} className="text-xs font-mono px-2 py-0.5 rounded bg-red-500/10 text-red-500 border border-red-500/20">
-                    {ioc}
-                  </span>
-                ))}
+                {event.extracted_iocs.map((ioc) => {
+                  const selected = selectedIocs.has(ioc);
+                  return (
+                    <button
+                      key={ioc}
+                      onClick={() => onToggleIoc(ioc)}
+                      className={`text-xs font-mono px-2 py-0.5 rounded border transition-colors ${
+                        selected
+                          ? "bg-green-500/10 text-green-500 border-green-500/30"
+                          : "bg-red-500/10 text-red-500 border-red-500/20 hover:border-red-500/40"
+                      }`}
+                    >
+                      {selected && <span className="mr-1">&#10003;</span>}
+                      {ioc}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
 
           {/* Raw fields */}
           <div>
-            <p className="text-xs font-medium mb-1">Raw Fields</p>
+            <div className="flex items-center justify-between mb-1">
+              <p className="text-xs font-medium">Raw Fields</p>
+              <button
+                onClick={handleCopy}
+                className="flex items-center gap-1 px-2 py-0.5 text-xs text-muted-foreground hover:text-foreground hover:bg-accent rounded transition-colors"
+              >
+                {copied ? <Check className="h-3 w-3 text-green-500" /> : <Copy className="h-3 w-3" />}
+                {copied ? "Copied" : "Copy"}
+              </button>
+            </div>
             <pre className="text-xs font-mono bg-background rounded p-3 overflow-x-auto border border-border max-h-40">
               {JSON.stringify(event.raw_fields, null, 2)}
             </pre>
@@ -141,15 +175,27 @@ function TimelineView({ events }: { events: NormalizedEvent[] }) {
 }
 
 export default function LogsPage() {
+  const navigate = useNavigate();
   const [rawLog, setRawLog] = useState("");
   const [formatHint, setFormatHint] = useState<string>("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<LogParseResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [selectedIocs, setSelectedIocs] = useState<Set<string>>(new Set());
+
+  const toggleIoc = (ioc: string) => {
+    setSelectedIocs((prev) => {
+      const next = new Set(prev);
+      if (next.has(ioc)) next.delete(ioc);
+      else next.add(ioc);
+      return next;
+    });
+  };
 
   const loadSample = (key: keyof typeof SAMPLE_LOGS) => {
     setRawLog(SAMPLE_LOGS[key]);
     setResult(null);
+    setSelectedIocs(new Set());
   };
 
   const handleParse = async () => {
@@ -269,7 +315,7 @@ export default function LogsPage() {
               <h3 className="text-sm font-medium">Normalized Events</h3>
             </div>
             {result.events.map((event, i) => (
-              <EventRow key={i} event={event} index={i} />
+              <EventRow key={i} event={event} index={i} selectedIocs={selectedIocs} onToggleIoc={toggleIoc} />
             ))}
           </div>
 
@@ -292,6 +338,31 @@ export default function LogsPage() {
             <FileText className="h-10 w-10 mb-3 opacity-30" />
             <p className="text-sm">Paste raw log data to auto-detect format and extract structured events</p>
           </div>
+        </div>
+      )}
+
+      {/* Floating IoC selection bar */}
+      {selectedIocs.size > 0 && (
+        <div className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 flex items-center gap-3 px-4 py-3 rounded-lg border border-border bg-card shadow-lg">
+          <span className="text-sm font-medium">
+            {selectedIocs.size} IoC{selectedIocs.size > 1 ? "s" : ""} selected
+          </span>
+          <button
+            onClick={() => setSelectedIocs(new Set())}
+            className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+          >
+            Clear
+          </button>
+          <button
+            onClick={() => {
+              const iocs = Array.from(selectedIocs);
+              navigate("/ioc", { state: { iocs } });
+            }}
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-primary text-primary-foreground rounded-md hover:bg-primary/90 text-sm font-medium transition-colors"
+          >
+            <Search className="h-3.5 w-3.5" />
+            Send to IoC Enrichment
+          </button>
         </div>
       )}
     </div>

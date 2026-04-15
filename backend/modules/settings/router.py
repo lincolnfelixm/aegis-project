@@ -74,6 +74,22 @@ PROVIDERS: List[Dict] = [
         "description": "Claude AI cloud provider",
         "signup_url": "https://console.anthropic.com/",
     },
+    {
+        "id": "openai",
+        "name": "OpenAI",
+        "env_var": "OPENAI_API_KEY",
+        "setting_attr": "openai_api_key",
+        "description": "ChatGPT / GPT-4o cloud provider",
+        "signup_url": "https://platform.openai.com/",
+    },
+    {
+        "id": "gemini",
+        "name": "Google Gemini",
+        "env_var": "GEMINI_API_KEY",
+        "setting_attr": "gemini_api_key",
+        "description": "Gemini AI cloud provider",
+        "signup_url": "https://aistudio.google.com/",
+    },
 ]
 
 
@@ -164,14 +180,63 @@ async def update_api_keys(body: ApiKeysUpdateRequest):
     for env_var, value in env_updates.items():
         os.environ[env_var] = value
 
-    # Reload settings singleton
+    # Reload settings singleton and re-create AI providers with new keys
     reload_settings()
+    from ai.router import reset_ai_router
+    reset_ai_router()
 
     logger.info("API keys updated for: %s", updated)
     return ApiKeysUpdateResponse(
         updated=updated,
         message=f"Updated {len(updated)} API key(s)",
     )
+
+
+# --- Cloud AI Provider selection ---
+
+CLOUD_PROVIDER_OPTIONS = [
+    {"id": "anthropic", "name": "Anthropic Claude", "description": "Claude Sonnet / Opus"},
+    {"id": "openai", "name": "OpenAI ChatGPT", "description": "GPT-4o / GPT-4 Turbo"},
+    {"id": "gemini", "name": "Google Gemini", "description": "Gemini 3.1 Flash Lite / Pro"},
+]
+
+
+class CloudProviderResponse(BaseModel):
+    active: str
+    options: List[Dict]
+
+
+class CloudProviderUpdateRequest(BaseModel):
+    provider: str = Field(..., description="anthropic | openai | gemini")
+
+
+@router.get("/cloud-provider", response_model=CloudProviderResponse)
+async def get_cloud_provider():
+    """Return the active cloud AI provider and available options."""
+    return CloudProviderResponse(
+        active=config.settings.ai_cloud_provider,
+        options=CLOUD_PROVIDER_OPTIONS,
+    )
+
+
+@router.put("/cloud-provider")
+async def set_cloud_provider(body: CloudProviderUpdateRequest):
+    """Change the active cloud AI provider."""
+    valid_ids = {o["id"] for o in CLOUD_PROVIDER_OPTIONS}
+    if body.provider not in valid_ids:
+        return {"error": f"Invalid provider. Choose from: {', '.join(valid_ids)}"}
+
+    env_path = _get_env_path()
+    _update_env_file(env_path, {"AI_CLOUD_PROVIDER": body.provider})
+    os.environ["AI_CLOUD_PROVIDER"] = body.provider
+    reload_settings()
+
+    # Re-create AI router with new provider selection
+    from ai.router import reset_ai_router
+    reset_ai_router()
+
+    logger.info("Cloud AI provider changed to: %s", body.provider)
+    return {"active": body.provider, "message": f"Switched to {body.provider}"}
 
 
 def _update_env_file(env_path: Path, updates: Dict[str, str]):

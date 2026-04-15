@@ -40,7 +40,7 @@ export default function Layout() {
           <Shield className="h-7 w-7 text-primary" />
           <div>
             <h1 className="text-lg font-bold tracking-tight">SOC AI Toolkit</h1>
-            <p className="text-xs text-muted-foreground">v0.1.0</p>
+            <p className="text-xs text-muted-foreground">v0.2.0</p>
           </div>
         </div>
 

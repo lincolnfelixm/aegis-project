@@ -16,9 +16,17 @@ async function request<T>(endpoint: string, options?: RequestInit): Promise<T> {
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({ detail: response.statusText }));
-    throw new Error(error.detail || `Request failed: ${response.status}`);
+    const detail = error.detail;
+    const message =
+      typeof detail === "string"
+        ? detail
+        : Array.isArray(detail)
+          ? detail.map((d: { msg?: string }) => d.msg || JSON.stringify(d)).join("; ")
+          : `Request failed: ${response.status}`;
+    throw new Error(message);
   }
 
+  if (response.status === 204) return undefined as T;
   return response.json();
 }
 
@@ -62,6 +70,9 @@ export const rulesApi = {
 
   list: (limit = 50, offset = 0) =>
     request(`/rules/?limit=${limit}&offset=${offset}`),
+
+  delete: (ruleId: string) =>
+    request(`/rules/${ruleId}`, { method: "DELETE" }),
 };
 
 // --- MITRE ATT&CK ---
@@ -113,11 +124,17 @@ export const settingsApi = {
 
   updateApiKeys: (keys: Record<string, string>) =>
     request("/settings/api-keys", { method: "PUT", body: JSON.stringify({ keys }) }),
+
+  getCloudProvider: () =>
+    request<{ active: string; options: Array<{ id: string; name: string; description: string }> }>("/settings/cloud-provider"),
+
+  setCloudProvider: (provider: string) =>
+    request("/settings/cloud-provider", { method: "PUT", body: JSON.stringify({ provider }) }),
 };
 
 // --- Health & Dashboard ---
 export const healthApi = {
-  check: () => request<HealthStatus>("/health"),
+  check: () => fetch("/health").then(r => r.json()) as Promise<HealthStatus>,
   metrics: () => request<DashboardMetrics>("/dashboard/metrics"),
 };
 
@@ -127,8 +144,11 @@ interface HealthStatus {
   environment: string;
   ai: {
     routing_strategy: string;
+    active_cloud_provider: string;
     ollama: { available: boolean; model: string; base_url: string };
     anthropic: { configured: boolean; model: string };
+    openai: { configured: boolean; model: string };
+    gemini: { configured: boolean; model: string };
   };
 }
 

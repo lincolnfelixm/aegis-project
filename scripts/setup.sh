@@ -4,11 +4,7 @@ set -euo pipefail
 
 echo "=== SOC AI Toolkit Setup ==="
 
-# Check prerequisites
-command -v docker >/dev/null 2>&1 || { echo "ERROR: docker is required but not installed."; exit 1; }
-command -v docker compose >/dev/null 2>&1 || { echo "ERROR: docker compose is required but not installed."; exit 1; }
-
-# Create .env if not exists
+# ---- .env ----
 if [ ! -f .env ]; then
     echo "Creating .env from .env.example..."
     cp .env.example .env
@@ -17,26 +13,52 @@ else
     echo ".env already exists, skipping."
 fi
 
-# Build and start
+# ---- Python dependencies ----
 echo ""
-echo "Building containers..."
-docker compose build
+echo "Installing Python dependencies..."
+pip install -r backend/requirements.txt
 
+# ---- Node dependencies ----
 echo ""
-echo "Starting services..."
-docker compose up -d
+echo "Installing frontend dependencies..."
+cd frontend && npm install && cd ..
 
+# ---- Ollama ----
 echo ""
-echo "Waiting for services to be healthy..."
-sleep 5
+echo "Setting up Ollama (local AI)..."
 
-# Check health
-echo ""
-echo "Checking backend health..."
-curl -s http://localhost:8000/health | python3 -m json.tool 2>/dev/null || echo "Backend not ready yet — try again in a few seconds."
+# Read the model name from .env or default
+OLLAMA_MODEL="${OLLAMA_MODEL:-llama3.1:8b}"
 
+if command -v ollama >/dev/null 2>&1; then
+    echo "Ollama is installed: $(ollama --version)"
+else
+    echo "Ollama is not installed."
+    echo "  Install from: https://ollama.com/download"
+    echo "  Windows:  winget install Ollama.Ollama"
+    echo "  macOS:    brew install ollama"
+    echo "  Linux:    curl -fsSL https://ollama.com/install.sh | sh"
+    echo ""
+    echo "After installing, re-run this script to pull the model."
+    echo ""
+fi
+
+if command -v ollama >/dev/null 2>&1; then
+    echo "Pulling model: ${OLLAMA_MODEL} ..."
+    ollama pull "${OLLAMA_MODEL}"
+    echo "Model ${OLLAMA_MODEL} is ready."
+fi
+
+# ---- Done ----
 echo ""
 echo "=== Setup Complete ==="
-echo "  Frontend: http://localhost:5173"
+echo ""
+echo "Start the backend:"
+echo "  cd backend && uvicorn main:app --reload --host 0.0.0.0 --port 8000"
+echo ""
+echo "Start the frontend:"
+echo "  cd frontend && npm run dev"
+echo ""
+echo "  Frontend: http://localhost:5097"
 echo "  API Docs: http://localhost:8000/docs"
 echo "  Health:   http://localhost:8000/health"

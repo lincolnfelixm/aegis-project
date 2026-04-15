@@ -52,3 +52,12 @@ async def get_rule(rule_id: UUID, service: RuleService = Depends(get_service)):
     if rule is None:
         raise HTTPException(status_code=404, detail="Rule not found")
     return rule
+
+
+@router.delete("/{rule_id}", status_code=204)
+async def delete_rule(rule_id: UUID, service: RuleService = Depends(get_service)):
+    """Delete a detection rule from the library."""
+    try:
+        await service.delete_rule(rule_id)
+    except ValueError as e:
+        raise HTTPException(status_code=404, detail=str(e))

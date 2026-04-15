@@ -48,9 +48,15 @@ function TechniqueCard({ technique }: { technique: TechniqueMatch }) {
         </div>
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2 flex-wrap">
-            <span className="font-mono text-xs px-2 py-0.5 rounded bg-primary/10 text-primary font-medium">
+            <a
+              href={`https://attack.mitre.org/techniques/${technique.technique_id.replace(".", "/")}/`}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={(e) => e.stopPropagation()}
+              className="font-mono text-xs px-2 py-0.5 rounded bg-primary/10 text-primary font-medium hover:bg-primary/20 transition-colors"
+            >
               {technique.technique_id}
-            </span>
+            </a>
             <span className={`text-xs px-2 py-0.5 rounded text-white ${tacticColor}`}>
               {technique.tactic}
             </span>
